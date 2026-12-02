@@ -8,8 +8,19 @@ File pendamping: `validasi-rentang-est.csv` (checklist validasi 73 rentang estim
 
 ## 1. UJI BLACK-BOX — 10 Skenario (uji fungsi terstruktur)
 
-Cara: buka aplikasi → isi parameter sesuai skenario → klik **Analisis Tanah** →
-catat apa yang terjadi. "Hasil diharapkan" sudah gue tulis — cocokkan!
+Sesuai **Tabel 3.1 KTI** (kisi-kisi instrumen pengujian black box): 10 butir —
+input manual, validasi masukan, sensor Bluetooth LE, USB Serial, WiFi-Cloud Bridge,
+simulasi data, mode luring, sinkronisasi akun, kalkulator media tanam, dan ekspor
+riwayat. Butir dinyatakan **valid** bila perilaku aplikasi sesuai kriteria
+keberhasilan; butir yang belum valid diperbaiki lalu diuji ulang.
+
+Cara: buka aplikasi → isi parameter sesuai skenario → klik **Analisis &
+Rekomendasi** → catat apa yang terjadi, lalu cocokkan dengan "Hasil diharapkan".
+
+> **Dasar nilai uji.** Penentuan nilai uji memakai **partisi ekivalensi**
+> (mewakili kelas nilai sah dan tidak sah, mis. pH 3–9) dan **analisis nilai
+> batas** (tepi rentang dan ±1 langkah di luarnya) — lihat skenario 9 dan 10.
+> Rentang acuan tiap parameter sama dengan Tabel 3.2 KTI.
 
 | # | Skenario input (kunci: pH / suhu / lembab / EC / N-P-K) | Hasil yang diharapkan | Hasil aktual | Lolos? |
 |---|---|---|---|---|
@@ -25,6 +36,26 @@ catat apa yang terjadi. "Hasil diharapkan" sudah gue tulis — cocokkan!
 | 10 | Di luar batas: pH 2.9 (atau 9.1) | Input DITOLAK: kotak merah "Harus 3 - 9", analisis diblok | | |
 
 Tingkat kelulusan yang wajar: 10/10. Kalau ada yang gagal → screenshot & perbaiki/ laporkan.
+
+### 1a. UJI AKURASI MESIN — hold-out 2.500 : 1.000
+
+Data uji 1.000 sampel (10 per tanaman) dibangkitkan dari rentang acuan agronomis
+sehingga jawaban benar (*ground truth*) diketahui. Jalankan ulang kapan saja:
+
+```bash
+node ml-evaluasi.js
+```
+
+| Metrik | Nilai acuan (KTI Bab IV) | Hasil pengukuran ulang |
+|---|---|---|
+| Hit@1 | 67,9 % | |
+| Presisi@5 | 60,6 % | |
+| Recall@10 | 36,7 % | |
+| Rata-rata tanaman relevan per sampel | 23,4 dari 100 (p₀ = 0,234) | |
+| z hitung (uji proporsi, α = 0,05) | ≈ 33,2 (> 1,645 → H₀ ditolak) | |
+
+Perhitungan z: p̂ = 0,679; p₀ = 0,234; galat baku = √(0,234 × 0,766 ÷ 1.000) = 0,0134;
+z = (0,679 − 0,234) ÷ 0,0134 ≈ **33,2**. Uji **satu arah**, z tabel = **1,645**.
 
 ### 1b. UJI FITUR CENTANGAN PARAMETER (v3.6) — 5 skenario
 

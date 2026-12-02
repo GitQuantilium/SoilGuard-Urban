@@ -23,8 +23,9 @@ Mulai v3.5, jalur **UTAMA** pengiriman data alat → aplikasi adalah **Bluetooth
    | Char `6e400002-...` (WRITE) | alat → aplikasi (notify) |
    | Char `6e400003-...` (WRITE dari app, opsional) | aplikasi → alat (perintah) |
 
-3. Alat mengirim teks **setiap 2–5 detik** (satu baris per pengukuran), formatnya
-   SAMA dengan USB — dua format dikenali aplikasi:
+3. Alat mengirim teks **setiap 3 detik** (rentang 2–5 detik masih diterima; KTI
+   menuliskan kriteria "paling lambat setiap tiga detik"), formatnya SAMA dengan
+   USB — dua format dikenali aplikasi:
 
    ```
    t:25.4,h:58,ec:1420,ph:6.4,n:195,p:68,k:275
@@ -35,6 +36,9 @@ Mulai v3.5, jalur **UTAMA** pengiriman data alat → aplikasi adalah **Bluetooth
    ```
 
    Keterangan: t = suhu °C, h = kelembaban %, ec = µS/cm, ph, n/p/k = mg/kg.
+   **Empat nilai pertama (t, h, ec, ph) adalah yang diukur sensor fisik**; N, P, K
+   opsional — boleh dikirim alat, boleh diisi manual, dan aplikasi menyesuaikan
+   centangan parameter secara otomatis.
    Baris diakhiri `\n`. Kirim tiap baris sebagai notifikasi (payload ≤ 20 byte per
    paket BLE; pecah bila perlu — aplikasi menggabungkan per baris).
 

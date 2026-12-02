@@ -249,6 +249,38 @@ Catatan:
 | **Klik link reset password → 404 / layar kosong** | Site URL & Redirect URLs belum benar — lihat bagian **4c** |
 | Form password baru tidak muncul setelah klik link | Link sudah dipakai/kedaluwarsa (±1 jam) — minta link baru lewat **Lupa password?** |
 
+### 5b. Menghapus akun pengguna (reset data)
+
+Tabel `soilguard_data` **tidak** memiliki foreign key ke `auth.users`, jadi
+menghapus user **tidak** menghapus datanya. Urutan yang benar:
+
+```sql
+-- 1) hapus data milik akun yang akan dihapus (selalu lebih dulu)
+delete from public.soilguard_data where user_id = '<UUID user>';
+
+-- 2) baru hapus akunnya
+delete from auth.sessions   where user_id = '<UUID user>';
+delete from auth.identities where user_id = '<UUID user>';
+delete from auth.users      where id = '<UUID user>';
+```
+
+Cari UUID dari email:
+
+```sql
+select id, email, created_at, last_sign_in_at from auth.users order by created_at;
+```
+
+Untuk menghapus **semua** akun, lihat `CARA-MENJALANKAN.md` bagian **F**
+(termasuk SQL untuk membuat tabel cadangan lebih dulu).
+
+> Catatan: tabel cadangan hasil `create table ... as select` **tidak** otomatis
+> mengaktifkan Row Level Security. Jalankan
+> `alter table public.nama_backup enable row level security;` dan
+> `revoke all on public.nama_backup from anon, authenticated;` agar isinya tidak
+> bisa dibaca lewat anon key.
+
+---
+
 ## 6. Project "PAUSED" — kenapa login & data tiba-tiba tidak bisa dibuka?
 
 **Gejala:** sebelumnya aplikasi normal, lalu suatu hari tombol **Masuk** gagal
@@ -268,6 +300,26 @@ tanpa aktivitas database**. Ini kebijakan Supabase, bukan bug aplikasi.
 
 Mulai v3.6.3, aplikasi mendeteksi kondisi ini dan menampilkan tombol
 **Coba lagi** + tautan langsung ke dashboard, bukan pesan error yang membingungkan.
+
+### 6a. Siapa pemilik project?
+
+Project yang dipakai aplikasi ini (lihat `libs/supabase-config.js`):
+
+| | Nilai |
+|---|---|
+| Nama project | **SoilGuard** |
+| Project ref | `etcnqoczbahpyinpdkar` |
+| Region | `ap-southeast-2` (Sydney) |
+| Organization | **SoilGuard Urban** (id `ktnylzuufqypaaiocbqf`) |
+| URL dashboard | <https://supabase.com/dashboard/project/etcnqoczbahpyinpdkar> |
+
+Login dashboard memakai akun **pemilik organization tersebut** — bukan akun yang
+didaftarkan di dalam aplikasi. Kalau Anda sudah login tapi organization-nya tidak
+muncul, berarti Anda sedang memakai **akun Supabase yang lain**; cek ulang email
+yang dipakai saat project dibuat (Organization → Members).
+
+> Saran keamanan: pastikan minimal **dua Owner** terdaftar di organization, supaya
+> project tidak terkunci kalau satu email tidak bisa diakses.
 
 ### 6b. Supaya tidak ter-pause lagi
 
