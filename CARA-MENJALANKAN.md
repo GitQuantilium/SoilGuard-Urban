@@ -1,8 +1,11 @@
-# 📖 CARA MENJALANKAN & MENGGUNAKAN SOILGUARD URBAN (v3.6.2)
+# 📖 CARA MENJALANKAN & MENGGUNAKAN SOILGUARD URBAN (v3.6.4)
 
 Panduan lengkap. Bagian: **A** cara buka • **B** cara pakai • **C** sensor
 • **D** akun & sync • **E** install ke HP • **F** reset data • **G** troubleshooting
 • **H** changelog gabungan.
+
+> Versi terbaru di `main`: **v3.6.4** (perbaikan reset password lewat email).
+> Bagian **O–Q** di bawah adalah catatan rencana v4.x yang **belum** dirilis di repo ini.
 
 ---
 
@@ -25,7 +28,7 @@ npm start       (selanjutnya offline)
 ```
 npm run build:win
 ```
-Hasil di `dist/` → `SoilGuard Urban Setup 3.6.2.exe` (ikon sudah tersedia).
+Hasil di `dist/` → `SoilGuard Urban Setup 3.6.4.exe` (ikon sudah tersedia).
 
 ### Cara 4 — Dari HP / dari mana saja (hosting)
 Host foldernya (Netlify Drop ± 3 menit atau GitHub Pages — lihat
@@ -44,7 +47,7 @@ di-install jadi aplikasi HP (bagian E).
    suhu, kelembaban, EC, pH, Nitrogen, Fosfor, Kalium — dari alat uji tanah/sensor
    - **v3.6: tiap parameter ada CENTANG** — alat tidak bisa ukur pH? Hapus centang
      pH → parameter itu dikecualikan dari analisis (skor, radar, saran, PDF, CSV,
-     statistik menyesuaikan otomatis). Badge panel menunjukkan "N/7 Parameter"
+     statistik menyesuaikan otomatis). Badge panel menunjukkan "N/7 Parameter" (4 fisik dari sensor + N,P,K opsional)
    - **Sensor auto-adjust**: sensor hanya mengirim EC, N, P, K (tanpa pH)? Setelah
      2 pengiriman, centangan pH otomatis dilepas + notifikasi. Kalau tiba-tiba
      sensor mulai mengirim pH lagi → otomatis dicentang kembali
@@ -66,7 +69,7 @@ di-install jadi aplikasi HP (bagian E).
    Manual ⬜ / Sensor 🟩 / Simulasi 🟨 + statistik rerata skor hijau pilihanmu
 6. **Ekspor**: tombol **CSV** (seluruh riwayat, siap Excel — jadi lampiran KTI)
    dan **PDF** (2 halaman: ringkasan + grafik radar + tabel 10 riwayat)
-7. **Pengaturan (gear)**: Light/Dark, baud rate, **kalibrasi offset 7 parameter**,
+7. **Pengaturan (gear)**: Light/Dark, baud rate, **kalibrasi offset 7 parameter** (offset hanya untuk parameter yang aktif/terukur),
    kontribusi data anonim, **backup/restore file JSON**, reset semua data
 8. **Onboarding 4 langkah** muncul sekali di awal (bisa dilewati)
 
@@ -81,7 +84,9 @@ di-install jadi aplikasi HP (bagian E).
 | **USB Serial** | Mode Electron: klik "Sensor Terhubung" → pilih port; atau di Chrome: tombol Web Serial | Laptop |
 
 - Format data alat: `t:25.4,h:58,ec:1420,ph:6.4,n:195,p:68,k:275` atau CSV 7 angka
+  (4 fisik: suhu, kelembapan, EC, pH — N, P, K opsional lewat centangan)
 - Kalibrasi offset (Pengaturan) otomatis diterapkan ke semua jalur
+- Alat mengirim data tiap **3 detik** (rentang 2–5 detik masih diterima); bridge WiFi polling tiap 3 detik
 - Data sensor otomatis berbadge **Sensor** 🟩 di riwayat; **Live Mode** hanya melabel
   "Sensor" kalau sensor benar-benar nyambung (tanpa sensor = "Live (Simulasi)" kuning)
 
@@ -131,14 +136,47 @@ kontribusi anonim opt-in & tidak pernah mengirim data Simulasi.
 
 **Di Supabase (SQL Editor → New query → Run; simpan sebagai `reset-data`):**
 ```sql
--- Reset data sync & statistik saja (akun tetap ada):
+-- ── LANGKAH 0: CADANGKAN (opsional, sangat disarankan) ──────────────
+create table if not exists public.soilguard_data_backup as
+  select *, now() as dibackup_pada from public.soilguard_data;
+
+-- WAJIB: kunci tabel cadangan (CREATE TABLE AS tidak mengaktifkan RLS)
+alter table public.soilguard_data_backup enable row level security;
+revoke all on public.soilguard_data_backup from anon, authenticated;
+
+-- ── PILIH A: hanya bersihkan data, akun TETAP ada ───────────────────
 delete from public.soilguard_data;
 delete from public.public_measurements;
 delete from public.sensor_bridge;
+-- (berhenti di sini kalau memilih A)
 
--- Reset SEMUA akun (+ data sync-nya ikut terhapus otomatis):
+-- ── PILIH B: hapus SEMUA akun + seluruh datanya ─────────────────────
+-- Urutan WAJIB: data dulu, akun terakhir (tidak ada ON DELETE CASCADE).
+delete from public.soilguard_data;
+delete from public.public_measurements;
+delete from public.sensor_bridge;
+delete from auth.sessions;
+delete from auth.identities;
 delete from auth.users;
+
+-- ── PILIH C: hapus SATU akun saja (ganti emailnya) ──────────────────
+-- delete from public.soilguard_data
+--  where user_id = (select id from auth.users where email = 'nama@email.com');
+-- delete from auth.identities
+--  where user_id = (select id from auth.users where email = 'nama@email.com');
+-- delete from auth.users where email = 'nama@email.com';
 ```
+
+Jangan jalankan **A** dan **B** bersamaan — pilih salah satu sesuai kebutuhan.
+
+> ⚠️ **Penting:** tabel `soilguard_data` **tidak** punya foreign key ke `auth.users`,
+> jadi menghapus baris di `auth.users` **tidak** otomatis menghapus datanya. Kalau
+> urutannya terbalik, baris data akan menjadi *orphan* (yatim) dan tetap terhitung
+> di statistik. Selalu **hapus `soilguard_data` lebih dulu**.
+>
+> Link reset password memakai `redirectTo`, jadi akun tidak perlu dihapus hanya
+> untuk memperbaiki masalah login.
+
 Setelah reset akun: pengguna daftar ulang; riwayat lokal di perangkat masing-masing
 tetap ada dan akan ter-sync lagi ke cloud saat login (efeknya malah "restore").
 Riwayat lokal: 15 → 200 entri (v3.2), dengan proteksi entri belum tersinkron.
@@ -237,7 +275,7 @@ Riwayat lokal: 15 → 200 entri (v3.2), dengan proteksi entri belum tersinkron.
 
 ---
 
-## O. YANG BARU DI v4.0 (dwibahasa ID/EN)
+## O. RENCANA v4.0 — dwibahasa ID/EN *(belum dirilis di repo ini)*
 
 1. 🌐 **Bahasa Indonesia 🇮🇩 / English 🇬🇧** — Pengaturan → **Bahasa Aplikasi** → pilih ID/EN (tersimpan permanen, langsung berlaku ke seluruh UI tanpa restart)
 2. 📄 **Ekspor ikut berbahasa**: nama file & seluruh isi PDF laporan + PDF riwayat lengkap + header CSV berubah ke bahasa Inggris saat EN (tanggal format en-US)
@@ -246,7 +284,14 @@ Riwayat lokal: 15 → 200 entri (v3.2), dengan proteksi entri belum tersinkron.
 
 ---
 
-## Q. v4.1.1 — FIX TAMPILAN BERANTAKAN (PENTING!)
+## P. RENCANA v4.1 — pemilihan bahasa awal + fallback CDN *(belum dirilis di repo ini)*
+
+1. 🌐 **Pengguna baru diminta pilih bahasa dulu** (🇮🇩 Bahasa Indonesia / 🇬🇧 English) saat pertama membuka — pilihan tersimpan permanen, langsung dipakai seluruh aplikasi & ekspor
+2. 🔧 **Fallback CDN** — bila pustaka lokal (Tailwind/FontAwesome) gagal dimuat, otomatis ambil dari CDN sehingga tampilan tidak berantakan
+3. 🏷️ **Badge versi di header** (v4.1.0) untuk memudahkan verifikasi file terbaru sudah aktif
+4. ✅ Audit lengkap: semua fungsi & ID utuh, logika inti + subset parameter lolos smoke test
+
+## Q. RENCANA v4.1.1 — CSS Tailwind pra-kompilasi *(belum dirilis di repo ini)*
 - **Tailwind diganti dari Play CDN ke CSS PRE-COMPILED statis** (`libs/tailwind-built.css`, 31 KB)
 - **Penyebab masalah sebelumnya**: Tailwind Play CDN meng-generate CSS secara on-the-fly dengan
   scanning DOM — pada beberapa kondisi (browser/HP/hosting tertentu), class responsif seperti
@@ -256,9 +301,34 @@ Riwayat lokal: 15 → 200 entri (v3.2), dengan proteksi entri belum tersinkron.
 - Fallback CDN tetap ada untuk jaga-jaga
 - File baru: `libs/tailwind-built.css` — **WAJIB ikut ter-upload ke hosting!**
 
-## P. YANG BARU DI v4.1 (pemilihan bahasa awal + fix)
+---
 
-1. 🌐 **Pengguna baru diminta pilih bahasa dulu** (🇮🇩 Bahasa Indonesia / 🇬🇧 English) saat pertama membuka — pilihan tersimpan permanen, langsung dipakai seluruh aplikasi & ekspor
-2. 🔧 **Fallback CDN** — bila pustaka lokal (Tailwind/FontAwesome) gagal dimuat, otomatis ambil dari CDN sehingga tampilan tidak berantakan
-3. 🏷️ **Badge versi di header** (v4.1.0) untuk memudahkan verifikasi file terbaru sudah aktif
-4. ✅ Audit lengkap: semua fungsi & ID utuh, logika inti + subset parameter lolos smoke test
+> **Status bagian O–Q (per v3.6.4).** Ketiga catatan di atas berasal dari draf
+> pengembangan lanjutan dan tersimpan sebagai rencana. Pada kode yang ada di `main`:
+> `<html lang="id">`, tidak ada kamus i18n (`data-i18n`), dan Tailwind dimuat dari
+> `libs/tailwind.js` (bukan `libs/tailwind-built.css`). Jangan mengikuti langkah
+> "file baru `libs/tailwind-built.css` — WAJIB ikut ter-upload" sampai fitur itu
+> benar-benar dirilis. Lihat changelog v3.6.3/v3.6.4 di atas untuk fitur yang aktif.
+
+## R. CHANGELOG SETELAH v3.6.2
+
+### v3.6.4 — Reset password lewat email
+- Tombol **Lupa password?** di modal Akun → kirim email reset (Supabase Auth)
+- Aplikasi mengirim `redirectTo` sendiri → link di email kembali ke aplikasi,
+  bukan ke Site URL project
+- Halaman **Password baru** (mode pemulihan) + tombol batal
+- Pesan jelas bila link kedaluwarsa/sudah dipakai (`otp_expired`)
+- `sw.js` cache dinaikkan ke `v3-6-4`
+
+### v3.6.3 — Deteksi project Supabase PAUSED
+- Bila project Supabase ter-pause (kebijakan paket gratis), aplikasi menampilkan
+  penjelasan + tombol **Coba lagi** dan tautan ke dashboard — bukan error samar
+- Dokumentasi pemulihan: `PANDUAN-SUPABASE.md` bagian 6
+
+### v3.6.2 — Ekspor riwayat penuh
+- Tombol **Riwayat PDF** di header: ekspor SELURUH riwayat ke PDF multi-halaman
+  (ringkasan statistik + tabel lengkap + nomor halaman) — siap lampiran KTI
+
+### v3.6.1 — Fix bug centangan
+- Setelan centangan tidak lagi kembali semua tercentang saat aplikasi dibuka
+- Panel "Pembacaan Saat Ini" hanya menampilkan parameter aktif

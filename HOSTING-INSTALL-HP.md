@@ -2,6 +2,14 @@
 
 Panduan 10 menit: dari laptop ke HP Android & iPhone. Gratis, tanpa app store.
 
+> **Sudah online.** Dua alamat resmi proyek ini (tidak perlu hosting ulang
+> kalau hanya ingin memakai atau mendemokan aplikasi):
+> - Aplikasi (GitHub Pages) — <https://gitquantilium.github.io/SoilGuard-Urban/>
+> - Website KTI (Netlify) — <https://soilguardurban.netlify.app>
+>
+> Langkah di bawah ini hanya perlu kalau Anda ingin **membuat hosting sendiri**
+> dari salinan repo (mis. setelah mengubah kode).
+
 ---
 
 ## LANGKAH 1 — Hosting (wajib, PWA butuh alamat https)
@@ -9,6 +17,10 @@ Panduan 10 menit: dari laptop ke HP Android & iPhone. Gratis, tanpa app store.
 Pilih SALAH SATU cara:
 
 ### Cara A — Netlify Drop (paling cepat, ± 3 menit) ⭐
+> Catatan: `https://soilguardurban.netlify.app` sudah dipakai untuk **website KTI**,
+> bukan aplikasinya. Kalau aplikasi Anda taruh di Netlify, pakai nama situs lain
+> (mis. `soilguard-urban-app.netlify.app`).
+
 1. Buka https://app.netlify.com/drop di browser
 2. **Drag & drop seluruh folder `soilguard-app`** ke halaman itu
    (daftar dulu gratis pakai email/Google biar URL-nya permanen)
